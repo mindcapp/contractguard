@@ -20,6 +20,7 @@ func TestCompareFiles(t *testing.T) {
 		{Code: "operation-removed", Method: "GET", Path: "/legacy"},
 		{Code: "required-parameter", Method: "GET", Path: "/orders", Subject: "query limit"},
 		{Code: "required-parameter", Method: "GET", Path: "/orders", Subject: "query region"},
+		{Code: "response-status-removed", StatusCode: "206", Method: "GET", Path: "/orders"},
 		{Code: "required-request-body", Method: "POST", Path: "/orders"},
 		{Code: "required-request-field", Method: "POST", Path: "/orders", Subject: "quantity"},
 	}
