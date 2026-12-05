@@ -16,9 +16,12 @@ func TestRequiredRequestFields(t *testing.T) {
 	const required = `{type: object, properties: {productId: {type: string}, quantity: {type: integer}}, required: [quantity]}`
 	const readOnly = `{type: object, properties: {quantity: {type: integer, readOnly: true}}, required: [quantity]}`
 	const composed = `{allOf: [{type: object, properties: {quantity: {type: integer}}, required: [quantity]}]}`
+	const split = `{type: object, allOf: [{properties: {quantity: {type: integer}}}, {required: [quantity]}, {required: [quantity]}]}`
+	const splitReadOnly = `{type: object, allOf: [{properties: {quantity: {type: integer, readOnly: true}}}, {required: [quantity]}]}`
 	const noShipping = `{type: object, properties: {productId: {type: string}}}`
 	const shipping = `{type: object, properties: {shipping: {type: object, properties: {address: {type: object, properties: {zipCode: {type: string}}}}}}}`
 	const requiredZip = `{type: object, properties: {shipping: {type: object, properties: {address: {type: object, properties: {zipCode: {type: string}}, required: [zipCode]}}}}}`
+	const composedZip = `{type: object, properties: {shipping: {type: object, properties: {address: {allOf: [{type: object, properties: {zipCode: {type: string}}}, {required: [zipCode]}]}}}}}`
 	finding := Finding{Code: "required-request-field", Method: "POST", Path: "/orders", Subject: "quantity"}
 	nested := Finding{Code: "required-request-field", Method: "POST", Path: "/orders", Subject: "shipping.address.zipCode"}
 	cases := []struct {
@@ -30,8 +33,12 @@ func TestRequiredRequestFields(t *testing.T) {
 		{"new optional field", `{type: object, properties: {productId: {type: string}}}`, object, nil},
 		{"already required", required, required, nil},
 		{"read-only field", object, readOnly, nil},
-		{"old composite schema", composed, required, nil},
+		{"existing required field moves out of allOf", composed, required, nil},
+		{"existing required field moves into allOf", required, split, nil},
+		{"allOf adds required field once", object, split, []Finding{finding}},
+		{"read-only property declared in another allOf branch", object, splitReadOnly, nil},
 		{"new required field in existing object", shipping, requiredZip, []Finding{nested}},
+		{"allOf adds required field in existing nested object", shipping, composedZip, []Finding{nested}},
 		{"new optional parent with required field", noShipping, requiredZip, nil},
 	}
 	for _, tc := range cases {
@@ -57,8 +64,8 @@ func TestCompareRequestObjectsWithRecursiveSharedSchemas(t *testing.T) {
 	newRef := &openapi3.SchemaRef{Value: newNode}
 	oldNode.Properties = openapi3.Schemas{"child": oldRef}
 	newNode.Properties = openapi3.Schemas{"child": newRef}
-	oldRoot := &openapi3.Schema{Properties: openapi3.Schemas{"left": oldRef, "right": oldRef}}
-	newRoot := &openapi3.Schema{Properties: openapi3.Schemas{"left": newRef, "right": newRef}}
+	oldRoot := &openapi3.Schema{Type: oldNode.Type, Properties: openapi3.Schemas{"left": oldRef, "right": oldRef}}
+	newRoot := &openapi3.Schema{Type: newNode.Type, Properties: openapi3.Schemas{"left": newRef, "right": newRef}}
 
 	got := compareRequestObjects(oldRoot, newRoot, "", make(map[requestSchemaPair]bool))
 	slices.Sort(got)
