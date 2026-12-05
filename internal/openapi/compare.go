@@ -76,6 +76,9 @@ func compare(oldDoc, newDoc *openapi3.T) []Finding {
 			if requiresBody(newOperation) && !requiresBody(oldOperation) {
 				add("required-request-body", "")
 			}
+			for _, field := range newlyRequiredRequestFields(oldOperation, newOperation) {
+				add("required-request-field", field)
+			}
 		}
 	}
 	// Use a stable report order regardless of map iteration order.

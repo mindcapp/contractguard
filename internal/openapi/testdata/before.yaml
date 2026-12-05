@@ -23,7 +23,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object}
+            schema: {type: object, properties: {productId: {type: string}}}
       responses:
         '201': {description: Created}
   /legacy:
