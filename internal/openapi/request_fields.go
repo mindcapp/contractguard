@@ -1,10 +1,6 @@
 package openapi
 
-import (
-	"slices"
-
-	"github.com/getkin/kin-openapi/openapi3"
-)
+import "github.com/getkin/kin-openapi/openapi3"
 
 func newlyRequiredRequestFields(oldOperation, newOperation *openapi3.Operation) []string {
 	oldSchema := jsonRequestObject(oldOperation)
@@ -28,25 +24,27 @@ func compareRequestObjects(oldSchema, newSchema *openapi3.Schema, prefix string,
 	ancestors[pair] = true
 	defer delete(ancestors, pair)
 
+	oldObject := describeRequestObject(oldSchema)
+	newObject := describeRequestObject(newSchema)
+	if oldObject == nil || newObject == nil || oldObject.readOnly || newObject.readOnly {
+		return nil
+	}
+
 	var fields []string
-	for _, name := range newSchema.Required {
-		property := newSchema.Properties[name]
-		if property != nil && property.Value.ReadOnly {
+	for name := range newObject.required {
+		if newObject.properties[name].readOnly {
 			continue
 		}
-		oldProperty := oldSchema.Properties[name]
-		wasReadOnly := oldProperty != nil && oldProperty.Value.ReadOnly
-		if !slices.Contains(oldSchema.Required, name) || wasReadOnly {
+		if !oldObject.required[name] || oldObject.properties[name].readOnly {
 			fields = append(fields, prefix+name)
 		}
 	}
-	for name, oldProperty := range oldSchema.Properties {
-		oldObject := requestObject(oldProperty)
-		newObject := requestObject(newSchema.Properties[name])
-		if oldObject == nil || newObject == nil || oldObject.ReadOnly || newObject.ReadOnly {
+	for name, oldProperty := range oldObject.properties {
+		newProperty := newObject.properties[name]
+		if oldProperty.schema == nil || newProperty.schema == nil || oldProperty.readOnly || newProperty.readOnly {
 			continue
 		}
-		fields = append(fields, compareRequestObjects(oldObject, newObject, prefix+name+".", ancestors)...)
+		fields = append(fields, compareRequestObjects(oldProperty.schema, newProperty.schema, prefix+name+".", ancestors)...)
 	}
 	return fields
 }
@@ -56,19 +54,65 @@ func jsonRequestObject(operation *openapi3.Operation) *openapi3.Schema {
 		return nil
 	}
 	media := operation.RequestBody.Value.Content["application/json"]
-	if media == nil {
+	if media == nil || media.Schema == nil {
 		return nil
 	}
-	return requestObject(media.Schema)
+	return media.Schema.Value
 }
 
-func requestObject(ref *openapi3.SchemaRef) *openapi3.Schema {
-	if ref == nil || ref.Value == nil {
+type requestProperty struct {
+	schema   *openapi3.Schema
+	readOnly bool
+}
+
+type requestObject struct {
+	isObject   bool
+	readOnly   bool
+	required   map[string]bool
+	properties map[string]requestProperty
+}
+
+func describeRequestObject(schema *openapi3.Schema) *requestObject {
+	object := &requestObject{required: make(map[string]bool), properties: make(map[string]requestProperty)}
+	if !object.collect(schema, make(map[*openapi3.Schema]bool)) || !object.isObject {
 		return nil
 	}
-	schema := ref.Value
-	if !schema.Type.Is("object") || len(schema.AllOf) != 0 || len(schema.AnyOf) != 0 || len(schema.OneOf) != 0 || schema.Not != nil {
-		return nil
+	return object
+}
+
+// Every allOf branch applies, so a field required by any branch is required.
+func (object *requestObject) collect(schema *openapi3.Schema, visited map[*openapi3.Schema]bool) bool {
+	if complete, seen := visited[schema]; seen {
+		return complete
 	}
-	return schema
+	if schema == nil || len(schema.AnyOf) != 0 || len(schema.OneOf) != 0 || schema.Not != nil {
+		return false
+	}
+	if !schema.Type.IsEmpty() && !schema.Type.Is("object") {
+		return false
+	}
+	visited[schema] = false
+	object.isObject = object.isObject || schema.Type.Is("object")
+	object.readOnly = object.readOnly || schema.ReadOnly
+	for _, name := range schema.Required {
+		object.required[name] = true
+	}
+	for name, ref := range schema.Properties {
+		property, exists := object.properties[name]
+		if !exists {
+			property.schema = ref.Value
+		} else if property.schema != ref.Value {
+			// Comparing children would require intersecting multiple property schemas.
+			property.schema = nil
+		}
+		property.readOnly = property.readOnly || (ref.Value != nil && ref.Value.ReadOnly)
+		object.properties[name] = property
+	}
+	for _, branch := range schema.AllOf {
+		if !object.collect(branch.Value, visited) {
+			return false
+		}
+	}
+	visited[schema] = true
+	return true
 }
