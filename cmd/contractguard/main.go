@@ -31,11 +31,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if len(findings) == 0 {
-		fmt.Fprintln(stdout, "No breaking changes detected.")
+		fmt.Fprintln(stdout, "No breaking changes detected by supported checks.")
 		return 0
 	}
 	for _, finding := range findings {
-		fmt.Fprintf(stdout, "%s %s [%s]", finding.Method, finding.Path, finding.Code)
+		fmt.Fprintf(stdout, "%s %s", finding.Method, finding.Path)
+		if finding.StatusCode != "" {
+			fmt.Fprintf(stdout, " (HTTP %s)", finding.StatusCode)
+		}
+		fmt.Fprintf(stdout, " [%s]", finding.Code)
 		if finding.Subject != "" {
 			fmt.Fprintf(stdout, " %s", finding.Subject)
 		}

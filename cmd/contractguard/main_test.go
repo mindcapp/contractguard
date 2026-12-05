@@ -19,8 +19,9 @@ func TestRun(t *testing.T) {
 		wantStderr string
 	}{
 		{"help", []string{"--help"}, 0, usage, ""},
-		{"compatible", []string{"diff", before, before}, 0, "No breaking changes detected.", ""},
+		{"compatible", []string{"diff", before, before}, 0, "No breaking changes detected by supported checks.", ""},
 		{"breaking", []string{"diff", before, after}, 1, "GET /legacy [operation-removed]", ""},
+		{"response status", []string{"diff", before, after}, 1, "GET /orders (HTTP 206) [response-status-removed]", ""},
 		{"wrong arguments", []string{"diff", before}, 2, "", usage},
 		{"missing file", []string{"diff", "missing.yaml", after}, 2, "", "old contract"},
 	}

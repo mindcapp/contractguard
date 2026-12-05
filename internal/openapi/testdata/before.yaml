@@ -15,6 +15,7 @@ paths:
     get:
       responses:
         '200': {description: OK}
+        '206': {description: Partial Content}
     post:
       parameters:
         - name: limit

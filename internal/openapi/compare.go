@@ -12,10 +12,11 @@ import (
 
 // Finding describes one breaking change in an operation.
 type Finding struct {
-	Code    string
-	Method  string
-	Path    string
-	Subject string
+	Code       string
+	Method     string
+	Path       string
+	Subject    string
+	StatusCode string // Empty for changes that do not refer to an HTTP response.
 }
 
 // CompareFiles compares two standalone OpenAPI documents, from old to new.
@@ -79,12 +80,17 @@ func compare(oldDoc, newDoc *openapi3.T) []Finding {
 			for _, field := range newlyRequiredRequestFields(oldOperation, newOperation) {
 				add("required-request-field", field)
 			}
+			for _, change := range compareResponses(oldOperation, newOperation) {
+				findings = append(findings, Finding{
+					Code: change.Code, Method: method, Path: path, Subject: change.Subject, StatusCode: change.StatusCode,
+				})
+			}
 		}
 	}
 	// Use a stable report order regardless of map iteration order.
 	slices.SortFunc(findings, func(a, b Finding) int {
 		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Method, b.Method),
-			cmp.Compare(a.Code, b.Code), cmp.Compare(a.Subject, b.Subject))
+			cmp.Compare(a.StatusCode, b.StatusCode), cmp.Compare(a.Code, b.Code), cmp.Compare(a.Subject, b.Subject))
 	})
 	return findings
 }
