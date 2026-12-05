@@ -1,0 +1,32 @@
+openapi: 3.0.3
+info:
+  title: Orders API
+  version: 1.0.0
+paths:
+  /orders:
+    parameters:
+      - name: X-Store
+        in: header
+        required: true
+        schema: {type: string}
+      - name: limit
+        in: query
+        schema: {type: integer}
+    get:
+      responses:
+        '200': {description: OK}
+    post:
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '201': {description: Created}
+  /legacy:
+    get:
+      responses:
+        '200': {description: OK}

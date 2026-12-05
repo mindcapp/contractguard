@@ -1,0 +1,33 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Orders API", "version": "2.0.0"},
+  "paths": {
+    "/orders": {
+      "parameters": [
+        {"name": "x-store", "in": "header", "required": true, "schema": {"type": "string"}},
+        {"name": "limit", "in": "query", "required": true, "schema": {"type": "integer"}}
+      ],
+      "get": {
+        "parameters": [{"$ref": "#/components/parameters/Region"}],
+        "responses": {"200": {"description": "OK"}}
+      },
+      "post": {
+        "parameters": [
+          {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+          {"name": "trace", "in": "query", "schema": {"type": "string"}}
+        ],
+        "requestBody": {"$ref": "#/components/requestBodies/Order"},
+        "responses": {"201": {"description": "Created"}}
+      },
+      "head": {"responses": {"200": {"description": "OK"}}}
+    }
+  },
+  "components": {
+    "parameters": {
+      "Region": {"name": "region", "in": "query", "required": true, "schema": {"type": "string"}}
+    },
+    "requestBodies": {
+      "Order": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}}
+    }
+  }
+}

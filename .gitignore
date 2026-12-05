@@ -1,0 +1,5 @@
+/bin/
+/contractguard
+/.idea/
+.DS_Store
+*.test
