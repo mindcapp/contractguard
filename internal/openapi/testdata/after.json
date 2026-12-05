@@ -27,7 +27,18 @@
       "Region": {"name": "region", "in": "query", "required": true, "schema": {"type": "string"}}
     },
     "requestBodies": {
-      "Order": {"required": true, "content": {"application/json": {"schema": {"type": "object"}}}}
+      "Order": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {"productId": {"type": "string"}, "quantity": {"type": "integer"}},
+              "required": ["quantity"]
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -21,6 +21,7 @@ func TestCompareFiles(t *testing.T) {
 		{Code: "required-parameter", Method: "GET", Path: "/orders", Subject: "query limit"},
 		{Code: "required-parameter", Method: "GET", Path: "/orders", Subject: "query region"},
 		{Code: "required-request-body", Method: "POST", Path: "/orders"},
+		{Code: "required-request-field", Method: "POST", Path: "/orders", Subject: "quantity"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings = %+v, want %+v", got, want)
