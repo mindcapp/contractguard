@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/getkin/kin-openapi/openapi3"
 )
 
 func TestRequiredRequestFields(t *testing.T) {
@@ -14,7 +16,11 @@ func TestRequiredRequestFields(t *testing.T) {
 	const required = `{type: object, properties: {productId: {type: string}, quantity: {type: integer}}, required: [quantity]}`
 	const readOnly = `{type: object, properties: {quantity: {type: integer, readOnly: true}}, required: [quantity]}`
 	const composed = `{allOf: [{type: object, properties: {quantity: {type: integer}}, required: [quantity]}]}`
+	const noShipping = `{type: object, properties: {productId: {type: string}}}`
+	const shipping = `{type: object, properties: {shipping: {type: object, properties: {address: {type: object, properties: {zipCode: {type: string}}}}}}}`
+	const requiredZip = `{type: object, properties: {shipping: {type: object, properties: {address: {type: object, properties: {zipCode: {type: string}}, required: [zipCode]}}}}}`
 	finding := Finding{Code: "required-request-field", Method: "POST", Path: "/orders", Subject: "quantity"}
+	nested := Finding{Code: "required-request-field", Method: "POST", Path: "/orders", Subject: "shipping.address.zipCode"}
 	cases := []struct {
 		name, before, after string
 		want                []Finding
@@ -25,6 +31,8 @@ func TestRequiredRequestFields(t *testing.T) {
 		{"already required", required, required, nil},
 		{"read-only field", object, readOnly, nil},
 		{"old composite schema", composed, required, nil},
+		{"new required field in existing object", shipping, requiredZip, []Finding{nested}},
+		{"new optional parent with required field", noShipping, requiredZip, nil},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -39,6 +47,23 @@ func TestRequiredRequestFields(t *testing.T) {
 				t.Errorf("findings = %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestCompareRequestObjectsWithRecursiveSharedSchemas(t *testing.T) {
+	oldNode := &openapi3.Schema{Type: &openapi3.Types{"object"}}
+	newNode := &openapi3.Schema{Type: &openapi3.Types{"object"}, Required: []string{"label"}}
+	oldRef := &openapi3.SchemaRef{Value: oldNode}
+	newRef := &openapi3.SchemaRef{Value: newNode}
+	oldNode.Properties = openapi3.Schemas{"child": oldRef}
+	newNode.Properties = openapi3.Schemas{"child": newRef}
+	oldRoot := &openapi3.Schema{Properties: openapi3.Schemas{"left": oldRef, "right": oldRef}}
+	newRoot := &openapi3.Schema{Properties: openapi3.Schemas{"left": newRef, "right": newRef}}
+
+	got := compareRequestObjects(oldRoot, newRoot, "", make(map[requestSchemaPair]bool))
+	slices.Sort(got)
+	if want := []string{"left.label", "right.label"}; !slices.Equal(got, want) {
+		t.Errorf("fields = %v, want %v", got, want)
 	}
 }
 
